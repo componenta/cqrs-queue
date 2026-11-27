@@ -51,7 +51,7 @@ The CI file uses the same final runner layout. Composer cannot fetch security-ad
 
 | Package | Source used |
 | --- | --- |
-| Queue | [`3ba33994b92f7eb98a8565bfdd6a101c3456e877`](https://github.com/componenta/queue/tree/3ba33994b92f7eb98a8565bfdd6a101c3456e877), actual `dev-main` / `1.0.x-dev`. |
+| Queue | [`b8c08bb895d6a001cea927fbb050fbf31d04c48b`](https://github.com/componenta/queue/tree/b8c08bb895d6a001cea927fbb050fbf31d04c48b), actual `dev-main` / `1.0.x-dev`. |
 | CQRS | [`9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f`](https://github.com/componenta/cqrs/tree/9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f), compatibility branch / `5.0.x-dev`. |
 | DI | [`e4f19ab9a9f6bd18da85fc52c8d478433a32baec`](https://github.com/componenta/di/tree/e4f19ab9a9f6bd18da85fc52c8d478433a32baec), compatibility branch / `6.0.x-dev`. |
 | Identity | [`3feb94e0d64956ecdf7b22abed4a8bd9f597abeb`](https://github.com/componenta/identity/tree/3feb94e0d64956ecdf7b22abed4a8bd9f597abeb), Config 4 compatibility branch / `1.1.x-dev`. |
