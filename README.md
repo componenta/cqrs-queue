@@ -137,6 +137,8 @@ try {
 
 The example shows the recovery primitive, not an automatic retry loop. `NotApplied` means the attempted publication is known not to have taken effect. `Indeterminate` means acceptance could have happened. Known Queue transport outcomes are preserved; unexpected publisher errors are conservatively indeterminate. Local validation and capability/conflict rejections are not applied. Preparation errors before invoking the publisher propagate directly because no publication has been attempted.
 
+The returned asynchronous operation is prepared before invoking the publisher. If a custom `OperationInterface` implementation fails while deriving it, no publication occurs; successful publication is followed only by returning the already prepared operation.
+
 Same-ID replay relies on the adapter's publication identity and retention contract. Reuse the same payload, headers, type and original delay; do not turn a duplicate/conflict into a new ID. This does not make arbitrary external business effects exactly once. Handlers still need application-level idempotency within their own effect boundary.
 
 ## Retry, failure and migration

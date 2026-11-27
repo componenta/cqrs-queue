@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 use Componenta\CQRS\Command\CommandBus;
 use Componenta\CQRS\Command\Middleware\OperationHandlerInterface;
+use Componenta\CQRS\Command\Operation;
+use Componenta\CQRS\Command\OperationFactoryInterface;
 use Componenta\CQRS\Command\OperationInterface;
 use Componenta\CQRS\Queue\CommandRegistry;
 use Componenta\CQRS\Queue\EnqueueMiddleware;
 use Componenta\CQRS\Queue\Exception\PublicationException;
 use Componenta\CQRS\Queue\QueueCommandHandler;
 use Componenta\CQRS\Queue\Tests\Fixture\CommandProbe;
+use Componenta\CQRS\Queue\Tests\Fixture\FailingDerivationOperation;
 use Componenta\CQRS\Queue\Tests\Fixture\SendWelcome;
 use Componenta\CQRS\Queue\Tests\Fixture\SettlementProbe;
 use Componenta\CQRS\Queue\Tests\Fixture\TestClock;
@@ -25,7 +28,35 @@ use Componenta\Queue\MessageType;
 use Componenta\Queue\ProcessingResult;
 use Componenta\Queue\PublisherInterface;
 use Componenta\Queue\Retry\NoRetryPolicy;
+use Componenta\Queue\Testing\RecordingPublisher;
 use Componenta\Queue\Worker;
+
+it('does not publish when preparing the returned asynchronous operation fails', function (): void {
+    $failure = new RuntimeException('The operation could not be derived.');
+    $factory = new class ($failure) implements OperationFactoryInterface {
+        public function __construct(private Throwable $failure)
+        {
+        }
+
+        public function create(object $command, array $attributes = []): OperationInterface
+        {
+            return new FailingDerivationOperation(Operation::create($command, $attributes), $this->failure);
+        }
+    };
+    $publisher = new RecordingPublisher(bridgeWireCodec(), 1);
+    $terminal = new CommandProbe();
+    $bus = new CommandBus($terminal, [new EnqueueMiddleware(new CommandRegistry([bridgeRegistration()]), ['mail' => $publisher])], $factory);
+    $caught = null;
+    try {
+        $bus->dispatch(new SendWelcome('member'));
+    } catch (Throwable $error) {
+        $caught = $error;
+    }
+
+    expect($caught)->toBe($failure)
+        ->and($publisher->records())->toBe([])
+        ->and($terminal->operations)->toBe([]);
+});
 
 it('recovers an accepted but unconfirmed publication using the exact retained message without a new CQRS dispatch', function (): void {
     $clock = new TestClock();

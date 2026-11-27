@@ -77,12 +77,14 @@ final readonly class EnqueueMiddleware implements MiddlewareInterface
             $registration->codec->encode($operation->command),
             $headers,
         );
+        // Custom operation implementations may fail while deriving the return value.
+        $queuedOperation = $operation->withAttribute(self::ATTR_EXECUTION_MODE, ExecutionMode::ASYNC);
         try {
             $publisher->publish($message, $delay);
         } catch (Throwable $error) {
             throw new PublicationException($message, $delay, $registration->destination, self::outcome($error), $error);
         }
-        return $operation->withAttribute(self::ATTR_EXECUTION_MODE, ExecutionMode::ASYNC);
+        return $queuedOperation;
     }
 
     private static function outcome(Throwable $error): OperationOutcome
