@@ -51,7 +51,7 @@ The CI file uses the same final runner layout. Composer cannot fetch security-ad
 
 | Package | Source used |
 | --- | --- |
-| Queue | [`b8c08bb895d6a001cea927fbb050fbf31d04c48b`](https://github.com/componenta/queue/tree/b8c08bb895d6a001cea927fbb050fbf31d04c48b), actual `dev-main` / `1.0.x-dev`. |
+| Queue | [`ea9a01a0d045c1b89242eacb9151c48d283d712b`](https://github.com/componenta/queue/tree/ea9a01a0d045c1b89242eacb9151c48d283d712b), actual `dev-main` / `1.0.x-dev`. |
 | CQRS | [`9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f`](https://github.com/componenta/cqrs/tree/9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f), compatibility branch / `5.0.x-dev`. |
 | DI | [`e4f19ab9a9f6bd18da85fc52c8d478433a32baec`](https://github.com/componenta/di/tree/e4f19ab9a9f6bd18da85fc52c8d478433a32baec), compatibility branch / `6.0.x-dev`. |
 | Identity | [`3feb94e0d64956ecdf7b22abed4a8bd9f597abeb`](https://github.com/componenta/identity/tree/3feb94e0d64956ecdf7b22abed4a8bd9f597abeb), Config 4 compatibility branch / `1.1.x-dev`. |
@@ -75,3 +75,30 @@ The [raw PHPBench XML](evidence/bridge-2026-11-27.xml) contains the observations
 These are exploratory CPU boundary costs, not latency percentiles, a transport throughput claim, a production capacity estimate or an SLO. In particular, the shortest failure path has substantial relative measurement noise. The benchmarks deliberately use no timing assertion.
 
 The source/configuration fingerprint at this run was SHA-256 `9d853d50d252d731501cf977ccd2f2f5e936629bc48c196003b676fa0fc8dd9b`. It covers all PHP files below `src`, `tests`, `benchmarks`, `examples`, plus `composer.json`, `integration/development/composer.json`, `phpunit.xml`, `phpstan.neon`, `phpbench.json`, `.php-cs-fixer.dist.php` and `.github/workflows/ci.yml`. Sort relative paths lexically and hash each UTF-8 path, NUL, file bytes, NUL in that order. Documentation and generated result files are excluded.
+
+## Full ecosystem review
+
+The subsequent architecture, stability, performance and security review again
+passed **42 tests / 168 assertions**, maximum-level PHPStan and PSR-12 checks.
+No additional bridge runtime defect was confirmed. The review retained the
+existing boundary: this package admits and dispatches commands, while Queue
+owns retry and settlement. Exact registration and trusted message-local context
+remain distinct from application authorization.
+
+The refreshed benchmark used seven iterations of 1,000 revolutions and 100
+warmup revolutions per iteration. Estimated modes were 3.281 µs for synchronous
+unregistered dispatch, 10.039 µs for registered publication and wire validation,
+4.965 µs for admission and consumption, and 0.676 µs for early context rejection.
+Relative standard deviations were 10.73%, 10.43%, 28.06% and 13.56% respectively.
+The same exclusions as the earlier CPU baseline apply; differences between
+shared-host runs are not evidence of a runtime regression.
+
+Advisory access was available during this later review: `composer audit --locked`
+reported no known security advisories for the installed development graph.
+Its nonzero status concerned abandoned `doctrine/annotations`, required only by
+the PHPBench development tool, rather than a runtime dependency advisory.
+
+The [full five-package review](https://github.com/componenta/queue/blob/main/docs/full-review.md)
+contains the architecture assessment, limits, raw measurements and dependency
+audit evidence. Earlier observations above remain attached to their original
+workloads and source snapshots.
