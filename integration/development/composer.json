@@ -1,0 +1,34 @@
+{
+    "name": "componenta-integration/cqrs-queue-development",
+    "description": "Explicit development consumer; the library production manifest retains stable release constraints.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5.13",
+        "componenta/cqrs-queue": "dev-main",
+        "componenta/queue": "dev-main#992ef65eed8aaaed159a997064b3a3942f9cbdc0",
+        "componenta/cqrs": "dev-fix/callback-dependency-baseline-2026-11-26#9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f",
+        "componenta/di": "dev-fix/callback-dependency-baseline-2026-11-26#e4f19ab9a9f6bd18da85fc52c8d478433a32baec",
+        "componenta/identity": "dev-fix/callback-dependency-baseline-2026-11-26#3feb94e0d64956ecdf7b22abed4a8bd9f597abeb"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.0",
+        "pestphp/pest": "^4.7",
+        "phpbench/phpbench": "^1.7",
+        "phpstan/phpstan": "^2.3"
+    },
+    "repositories": [
+        {"type": "path", "url": "../..", "options": {"symlink": true, "versions": {"componenta/cqrs-queue": "dev-main"}}, "only": ["componenta/cqrs-queue"]},
+        {"type": "git", "url": "https://github.com/componenta/queue.git", "only": ["componenta/queue"]},
+        {"type": "git", "url": "https://github.com/componenta/cqrs.git", "only": ["componenta/cqrs"]},
+        {"type": "git", "url": "https://github.com/componenta/di.git", "only": ["componenta/di"]},
+        {"type": "git", "url": "https://github.com/componenta/identity.git", "only": ["componenta/identity"]}
+    ],
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "vendor-dir": "../../vendor",
+        "allow-plugins": {"pestphp/pest-plugin": true},
+        "sort-packages": true
+    }
+}

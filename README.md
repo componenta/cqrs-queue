@@ -1,0 +1,152 @@
+# Componenta CQRS Queue
+
+[Русская документация](README.ru.md)
+
+An explicit bridge from Componenta CQRS commands to Componenta Queue. The producer publishes a registered command as an immutable queue message. The consumer admits a known alias, schema and context, then executes the normal CQRS command bus synchronously. Queue owns delivery, leases, durable retry and failure storage.
+
+## Requirements and release status
+
+The production package requires PHP `^8.5.13` on a 64-bit platform, `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. These constraints describe the intended stable compatibility line. At the initial implementation verification, the required CQRS 5 and Queue 1 stable releases were not available. Use the [explicit development consumer](integration/development/README.md) to develop or verify the current code; it pins actual development commits and does not label them as stable releases.
+
+After those stable releases are available, installation is:
+
+```sh
+composer require componenta/cqrs-queue:^1.0
+```
+
+This package directly depends on CQRS and Queue. It has no direct dependency on App, a DI container, an ORM, a serializer, Console or the legacy `cqrs-transport` packages. CQRS has its own transitive dependency graph. Applications can compose this bridge with `queue-app`, `queue-console` and a durable queue adapter without adding reverse dependencies to Queue core.
+
+## Register a command explicitly
+
+A registration maps one exact application command class to a public alias/schema, destination and command codec. The codec handles the command body; the queue adapter's `MessageCodecInterface` handles the outer queue wire format and size limits. No PHP class name is read from the incoming message to select or autoload its command class.
+
+```php
+use Componenta\CQRS\Queue\CallbackCommandCodec;
+use Componenta\CQRS\Queue\CommandRegistration;
+use Componenta\CQRS\Queue\CommandRegistry;
+use Componenta\CQRS\Queue\ContextHeaders;
+use Componenta\CQRS\Queue\Exception\InvalidCommandPayloadException;
+use Componenta\Queue\MessageType;
+
+final readonly class WelcomeMember
+{
+    public function __construct(public string $memberId) {}
+}
+
+$commands = new CommandRegistry([
+    new CommandRegistration(
+        WelcomeMember::class,
+        new MessageType('member.welcome', 1),
+        'welcome',
+        new CallbackCommandCodec(
+            static fn (WelcomeMember $command): string => $command->memberId,
+            static function (string $body): WelcomeMember {
+                if ($body === '') {
+                    throw new InvalidCommandPayloadException('A member ID is required.');
+                }
+                return new WelcomeMember($body);
+            },
+        ),
+        new ContextHeaders(['tenant' => 'tenant', 'trace_id' => 'trace']),
+        delayMilliseconds: 0,
+    ),
+]);
+```
+
+`CommandRegistry` rejects duplicate classes and duplicate alias/schema pairs. Class matching is exact, including the decoded object: subclasses do not implicitly inherit routes. A single registry cannot register the same DTO class for both schema 1 and schema 2. Use distinct versioned DTO classes and registrations, or an explicit drain/migration. Registrations are trusted application configuration, so checking a configured class may invoke the application autoloader.
+
+The application codec must validate its body before constructing a command. Expected malformed input should raise `InvalidCommandPayloadException`; the consumer translates that decoding error to Queue's `PermanentMessageException`. Unexpected decoder errors and business-handler exceptions propagate unchanged. The bridge deliberately does not catch the payload exception around business execution, where it might describe a different failure.
+
+## Compose the producer and consumer
+
+Attach the middleware to a real CQRS bus with its normal synchronous terminal handler. Publishers are already configured for destinations; a destination is a label, not a connection string.
+
+```php
+use Componenta\CQRS\Command\CommandBus;
+use Componenta\CQRS\Queue\EnqueueMiddleware;
+use Componenta\CQRS\Queue\QueueCommandHandler;
+use Componenta\Queue\Retry\NoRetryPolicy;
+use Componenta\Queue\Worker;
+
+// $terminal is the application's normal CQRS OperationHandlerInterface.
+// $queue is a configured queue adapter; $wireCodec is its message codec.
+$bus = new CommandBus($terminal, [
+    new EnqueueMiddleware($commands, ['welcome' => $queue->publisher()]),
+]);
+$operation = $bus->dispatch(new WelcomeMember('member-42'), [
+    'tenant' => 'example',
+    'trace_id' => 'trace-123',
+]);
+
+$receiver = $queue->receiver();
+try {
+    $worker = new Worker(
+        $receiver,
+        $wireCodec,
+        new QueueCommandHandler($bus, $commands, 'welcome'),
+        new NoRetryPolicy(),
+    );
+    $result = $worker->processOne();
+} finally {
+    $receiver->close();
+}
+```
+
+[examples/basic.php](examples/basic.php) is a complete runnable composition with the real CQRS `HandleCommandHandler`, Queue's in-memory adapter and a process-local demonstration effect. Run `php examples/basic.php` after installing dependencies. The example demonstrates the API; process-local memory does not provide production durability or durable business idempotency.
+
+Successful enqueue returns the original operation ID with `ExecutionMode::ASYNC` and no result. It confirms publication under the configured publisher's contract, not completion of the business command. An unregistered command passes to the synchronous terminal unchanged. `QueryBus` is not intercepted: queries continue to return their normal synchronous results. There is no queued-query, reply-to or RPC API.
+
+`EnqueueMiddleware::ATTR_DELAY_MILLISECONDS` accepts a non-negative integer override; otherwise the registration's delay is used. A trusted caller can set `EnqueueMiddleware::ATTR_EXECUTION_MODE` to the bridge's `ExecutionMode::SYNC`. Strings and the legacy transport's enum are not valid overrides.
+
+The queue consumer always applies this typed synchronous override locally. It cannot be supplied through transported context. The same bus can therefore be used on both sides without re-enqueueing the received command. The synchronous pipeline must either throw or return an operation with a non-null `OperationResult`. The standard `HandleCommandHandler` satisfies this even when the business handler returns `null` or `void`. A deferred, uncompleted operation is an error and is not acknowledged.
+
+## Context admission and identity
+
+The consumer checks the exact alias/schema, configured destination and delivery source, then the entire bridge context, **before invoking the command decoder**. The versioned bridge header is `cqrs-format: 1`. `ContextHeaders(['tenant' => 'tenant'])` maps only the string-valued CQRS attribute `tenant` to `cqrs-context-tenant`. Missing optional values stay absent. Attribute names starting with `__`, duplicate wire names, non-string values and malformed UTF-8 are rejected. Wire suffixes are lower-case ASCII identifiers starting with a letter.
+
+Unknown `cqrs-*` headers are rejected, including forged runtime fields. Other queue headers are ignored by context mapping. The bridge does not automatically serialize the operation attributes, a result, a receipt, a container, a service object or credentials. Allowlisting a tenant label is not authorization: application middleware must still authenticate the producer and authorize the requested action before effects.
+
+The optional fourth `QueueCommandHandler` argument contains trusted, local attributes. They override matching transported context; original identity, processing context and execution mode are reserved to the bridge. Configuration arrays are copied, including breaking external references to their top-level entries. Referenced service objects are not cloned; applications own their lifetimes and per-message scoping.
+
+| Value | Meaning |
+| --- | --- |
+| Queue `Message::id` | Original producer operation ID; stable across delivery, retry and same-message recovery. |
+| `QueueCommandHandler::ATTR_ORIGINAL_OPERATION_ID` | The same provenance ID supplied to the consumer CQRS operation. |
+| Consumer `OperationInterface::id` | A newly created execution ID from the real CQRS operation factory on each dispatch. |
+| `QueueCommandHandler::ATTR_PROCESSING_CONTEXT` | Current delivery metadata and the restricted optional lease capability. It has no acknowledgement or settlement methods. |
+
+The bridge neither restores the old operation nor generates its own UUID. The CQRS factory owns fresh execution identity and timestamps. Queue owns retry and delivery counters.
+
+## Recover an uncertain publication
+
+Calling `dispatch()` again creates a new operation ID. That is a new publication, so it cannot safely recover an uncertain first call. `PublicationException` retains the exact immutable `originalMessage`, original delay, destination, classified `outcome` and original publisher error as `getPrevious()`.
+
+```php
+use Componenta\CQRS\Queue\Exception\PublicationException;
+
+try {
+    $bus->dispatch(new WelcomeMember('member-42'), ['tenant' => 'example']);
+} catch (PublicationException $failure) {
+    // After the application's recovery decision, reuse the exact publication.
+    $publishers[$failure->destination]->publish(
+        $failure->originalMessage,
+        $failure->delayMilliseconds,
+    );
+}
+```
+
+The example shows the recovery primitive, not an automatic retry loop. `NotApplied` means the attempted publication is known not to have taken effect. `Indeterminate` means acceptance could have happened. Known Queue transport outcomes are preserved; unexpected publisher errors are conservatively indeterminate. Local validation and capability/conflict rejections are not applied. Preparation errors before invoking the publisher propagate directly because no publication has been attempted.
+
+Same-ID replay relies on the adapter's publication identity and retention contract. Reuse the same payload, headers, type and original delay; do not turn a duplicate/conflict into a new ID. This does not make arbitrary external business effects exactly once. Handlers still need application-level idempotency within their own effect boundary.
+
+## Retry, failure and migration
+
+Configure Queue `Worker` with the application retry policy. Durable redelivery is owned by that worker and the durable adapter. Avoid multiplying it with an unbounded local retry middleware in the CQRS bus. This bridge does not acknowledge, fail, renew or publish a replacement message from its command handler. Queue Worker preserves settlement uncertainty and original handling errors according to its own contract.
+
+`queue-app` can wrap `QueueCommandHandler` in a message scope; `queue-console` can drive the worker and durable failure operations. The bridge has no dependency on either. Application source, prepared and warmed compositions should register the same explicit command mappings and trusted middleware.
+
+This wire format is separate from legacy `cqrs-transport`. It performs no old-wire detection or automatic operation restoration. Migrate with separate destinations: drain the old consumer, deploy compatible new registrations and producers, and retire the old queue deliberately. A schema change requires a compatible registered decoder or an explicit migration; an unknown schema is a permanent message failure.
+
+## Development
+
+See [integration/development/README.md](integration/development/README.md) for pinned installation and the exact CI commands. [docs/verification.md](docs/verification.md) records the observed TDD cycles, dependency evidence and bounded CPU benchmarks. Tests exercise real CQRS buses and Queue Worker, including uncertain-publication recovery, retry provenance, context rejection before decoding, query behavior and preservation of handler/settlement errors.

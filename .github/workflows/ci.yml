@@ -1,0 +1,31 @@
+name: CQRS Queue checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  development-integration:
+    runs-on: ubuntu-latest
+    env:
+      CQRS_QUEUE_AUTOLOAD: ${{ github.workspace }}/vendor/autoload.php
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5.13'
+          extensions: json, mbstring, dom, xml, xmlwriter
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --strict
+      - name: Resolve explicitly pinned development dependencies
+        run: composer --working-dir=integration/development update --no-interaction --prefer-dist --no-progress
+      - run: php vendor/bin/pest --configuration=phpunit.xml --colors=never
+      - run: php vendor/bin/phpstan analyse --no-progress
+      - run: php vendor/bin/php-cs-fixer fix --dry-run --diff
+      - run: php examples/basic.php
+      - run: php vendor/bin/phpbench run --report=aggregate
+

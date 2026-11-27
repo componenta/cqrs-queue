@@ -1,0 +1,13 @@
+/vendor/
+/composer.lock
+/.composer-development.json
+/.composer-development.lock
+/.phpunit.cache/
+/.phpstan.cache/
+/.php-cs-fixer.cache
+/integration/development/vendor/
+/integration/development/composer.lock
+/integration/development/composer.local.json
+/integration/development/composer.local.lock
+/.ci/
+

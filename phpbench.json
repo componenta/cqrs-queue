@@ -1,0 +1,8 @@
+{
+    "$schema": "./vendor/phpbench/phpbench/phpbench.schema.json",
+    "runner.bootstrap": "tests/bootstrap.php",
+    "runner.path": "benchmarks",
+    "runner.revs": 500,
+    "runner.iterations": 5,
+    "runner.warmup": 20
+}
