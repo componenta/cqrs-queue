@@ -13,6 +13,20 @@ Assertions observe public behavior, callback calls, returned operations, origina
 
 Notable exercised cases include publication accepted by the queue before its publisher reports an indeterminate outcome, recovery with the exact retained message and delay, one business execution after deduplication, fresh consumer operation IDs across durable retries, rejection of aliases and headers before decoding/autoload, acknowledgement uncertainty without a replacement failure settlement, and preservation of the original handler error alongside failed failure capture.
 
+## Publication preparation audit
+
+A later public regression used the real `CommandBus` and a custom
+`OperationInterface` whose `withAttribute()` throws. Before the fix, dispatch
+failed after `RecordingPublisher` had accepted one message, without returning
+the operation or a `PublicationException` recovery envelope. The asynchronous
+operation is now derived before invoking the publisher. Preparation failure
+preserves the original error and leaves zero publications and terminal calls.
+
+The full suite passed **42 tests / 168 assertions**, maximum-level PHPStan and
+PSR-12 checks. Existing tests still verify the normal operation ID and async
+attribute, plus exact-message recovery after publisher failure. The consumer
+installation and benchmark observations below describe their earlier runs.
+
 ## Consumer graph and tooling
 
 The separate development consumer installed the bridge as a dependency while its production manifest retained `^5.0` and `^1.0`. Installation used read-only path sources at the exact commits below and cached published packages because direct package downloads were restricted. The previous root vendor directory was moved aside before this installation. No upstream source was modified.
@@ -37,7 +51,7 @@ The CI file uses the same final runner layout. Composer cannot fetch security-ad
 
 | Package | Source used |
 | --- | --- |
-| Queue | [`906f510688bbc7b1fabd2e4ef23c0f1130fe015b`](https://github.com/componenta/queue/tree/906f510688bbc7b1fabd2e4ef23c0f1130fe015b), actual `dev-main` / `1.0.x-dev`. |
+| Queue | [`4070e7463d73ceaebacf832008dd0fa0e49fd648`](https://github.com/componenta/queue/tree/4070e7463d73ceaebacf832008dd0fa0e49fd648), actual `dev-main` / `1.0.x-dev`. |
 | CQRS | [`9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f`](https://github.com/componenta/cqrs/tree/9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f), compatibility branch / `5.0.x-dev`. |
 | DI | [`e4f19ab9a9f6bd18da85fc52c8d478433a32baec`](https://github.com/componenta/di/tree/e4f19ab9a9f6bd18da85fc52c8d478433a32baec), compatibility branch / `6.0.x-dev`. |
 | Identity | [`3feb94e0d64956ecdf7b22abed4a8bd9f597abeb`](https://github.com/componenta/identity/tree/3feb94e0d64956ecdf7b22abed4a8bd9f597abeb), Config 4 compatibility branch / `1.1.x-dev`. |
