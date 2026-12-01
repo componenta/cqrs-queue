@@ -2,5 +2,6 @@ parameters:
     level: max
     paths:
         - src
+        - examples/basic.php
     tmpDir: .phpstan.cache
 

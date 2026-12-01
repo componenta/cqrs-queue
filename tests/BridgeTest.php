@@ -188,6 +188,7 @@ it('preserves exact publication recovery data and classifies transport outcomes 
         ->and($terminal->operations)->toBe([]);
 })->with([
     'proven not applied' => [new TransportException('Not accepted.'), OperationOutcome::NotApplied],
+    'local rejection' => [new InvalidArgumentException('This publisher does not accept the requested delay.'), OperationOutcome::NotApplied],
     'unknown confirmation' => [new IndeterminateOperationException('Unknown.'), OperationOutcome::Indeterminate],
     'unexpected publisher error' => [new RuntimeException('Publisher broke.'), OperationOutcome::Indeterminate],
 ]);
