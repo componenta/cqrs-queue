@@ -4,7 +4,8 @@ The library manifest keeps production constraints `componenta/cqrs:^5.0` and `co
 
 | Dependency | Explicit fixture reference |
 | --- | --- |
-| Queue | `dev-main#ea9a01a0d045c1b89242eacb9151c48d283d712b` |
+| Queue | `dev-audit/verified-2026-12-01#c84a85d0c5a46b85027852c518af51496b6ffa31 as 1.0.x-dev` |
+| Backoff | `dev-main#45a4a9804fcc399e95cdacc97d1800214fb4a573 as 1.0.x-dev` |
 | CQRS | `dev-fix/callback-dependency-baseline-2026-11-26#9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f` |
 | DI | `dev-fix/callback-dependency-baseline-2026-11-26#e4f19ab9a9f6bd18da85fc52c8d478433a32baec` |
 | Identity | `dev-fix/callback-dependency-baseline-2026-11-26#3feb94e0d64956ecdf7b22abed4a8bd9f597abeb` |
