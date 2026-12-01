@@ -6,7 +6,7 @@
     "require": {
         "php": "^8.5.13",
         "componenta/cqrs-queue": "dev-main",
-        "componenta/queue": "dev-audit/verified-2026-12-01#c84a85d0c5a46b85027852c518af51496b6ffa31 as 1.0.x-dev",
+        "componenta/queue": "dev-audit/verified-2026-12-01#c773ed142187f3201721878f2bd9b1827330725a as 1.0.x-dev",
         "componenta/backoff": "dev-main#45a4a9804fcc399e95cdacc97d1800214fb4a573 as 1.0.x-dev",
         "componenta/cqrs": "dev-fix/callback-dependency-baseline-2026-11-26#9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f",
         "componenta/di": "dev-fix/callback-dependency-baseline-2026-11-26#e4f19ab9a9f6bd18da85fc52c8d478433a32baec",
