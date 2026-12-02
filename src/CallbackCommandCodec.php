@@ -7,17 +7,20 @@ namespace Componenta\CQRS\Queue;
 use Closure;
 use Override;
 
+/** @template TCommand of object = object */
 final readonly class CallbackCommandCodec implements CommandCodecInterface
 {
-    /** @var Closure(object):string */
+    /** @var Closure(TCommand):string */
     private Closure $encoder;
 
-    /** @var Closure(string):object */
+    /** @var Closure(string):TCommand */
     private Closure $decoder;
 
     /**
-     * @param callable(object):string $encode
-     * @param callable(string):object $decode
+     * The encoder accepts the application's registered command class.
+     *
+     * @param callable(TCommand):string $encode
+     * @param callable(string):TCommand $decode
      */
     public function __construct(callable $encode, callable $decode)
     {
@@ -25,12 +28,14 @@ final readonly class CallbackCommandCodec implements CommandCodecInterface
         $this->decoder = Closure::fromCallable($decode);
     }
 
+    /** @param TCommand $command */
     #[Override]
     public function encode(object $command): string
     {
         return ($this->encoder)($command);
     }
 
+    /** @return TCommand */
     #[Override]
     public function decode(string $payload): object
     {

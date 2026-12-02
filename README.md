@@ -55,6 +55,8 @@ $commands = new CommandRegistry([
 
 `CommandRegistry` rejects duplicate classes and duplicate alias/schema pairs. Class matching is exact, including the decoded object: subclasses do not implicitly inherit routes. A single registry cannot register the same DTO class for both schema 1 and schema 2. Use distinct versioned DTO classes and registrations, or an explicit drain/migration. Registrations are trusted application configuration, so checking a configured class may invoke the application autoloader.
 
+`CallbackCommandCodec` pairs an encoder and decoder for one command type. Declare the command class as the encoder parameter and decoder return type so static analysis can check both callbacks.
+
 The application codec must validate its body before constructing a command. Expected malformed input should raise `InvalidCommandPayloadException`; the consumer translates that decoding error to Queue's `PermanentMessageException`. Unexpected decoder errors and business-handler exceptions propagate unchanged. The bridge deliberately does not catch the payload exception around business execution, where it might describe a different failure.
 
 ## Compose the producer and consumer
