@@ -1,17 +1,17 @@
 # Explicit development consumer
 
-The library manifest keeps production constraints `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. This separate consumer explicitly opts into the current development lines. It resolves the local bridge as a dependency, rather than editing its production manifest. The dependency repositories supply their own `5.0.x-dev`, `6.0.x-dev`, `1.1.x-dev` and `1.0.x-dev` branch aliases; the fixture does not masquerade unreleased code as a stable version.
+The library manifest keeps production constraints `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. This separate consumer installs the local bridge as a dependency and selects the current audit commits for Queue, CQRS and DI. Each audit commit retains a development version in the consumer graph.
 
 | Dependency | Explicit fixture reference |
 | --- | --- |
 | Queue | `dev-audit/verified-2026-12-01#e940a3c68aa31b890263b238af8758c8be522526 as 1.0.x-dev` |
-| Backoff | `dev-main#45a4a9804fcc399e95cdacc97d1800214fb4a573 as 1.0.x-dev` |
-| CQRS | `dev-fix/callback-dependency-baseline-2026-11-26#9d3da0fcb8a0d59d9639d2c5da2adb942dc7953f` |
-| DI | `dev-fix/callback-dependency-baseline-2026-11-26#e4f19ab9a9f6bd18da85fc52c8d478433a32baec` |
-| Identity | `dev-fix/callback-dependency-baseline-2026-11-26#3feb94e0d64956ecdf7b22abed4a8bd9f597abeb` |
+| Backoff | `^1.1` from published GitHub tags. |
+| CQRS | `dev-audit/verified-2026-12-01#55e1a73bec8d29f201fdf76e66d9f1f634e32c93 as 5.0.x-dev` |
+| DI | `dev-audit/verified-2026-12-02#088d9ef53b854a53c6a6193c8cf579f2f1e33e27 as 6.0.x-dev` |
+| Identity | `^1.2` from Packagist. |
 | This bridge | Local checkout, explicitly `dev-main`, with its own `1.0.x-dev` alias. |
 
-Identity's compatibility branch accepts Config 4 required by the current CQRS/DI line; published Identity 1.1.0 alone does not provide that compatibility. Published Config 4.0.0 and Reflection 3.0.0 are used normally. These are release-readiness constraints for the integration, not a reason to weaken Queue's independent core boundaries.
+The graph uses published Identity 1.2 for Config 4 support. The CQRS and DI audit commits also require the published Reflection 3.1 line.
 
 ## Install and run
 
@@ -33,4 +33,4 @@ These are the CI commands in `.github/workflows/ci.yml`. PHPBench starts child P
 
 Development `#commit` requirements pin source revisions, while Composer can still consult branch metadata when resolving a branch. Commit the generated consumer lock in an application that needs a frozen deployment graph. This library fixture intentionally remains updateable; no stable release is manufactured, and no library lock or vendor tree is committed.
 
-The local verification environment installed an ignored `composer.local.json` overlay that replaces remote sources with read-only checkouts at the exact references above and cached published packages. It installed this bridge as a real dependency into an initially absent root vendor directory, then ran the same Pest/static-analysis/example commands. This proves the consumer graph and runner layout; it does not claim that remote GitHub Actions ran or that offline security-advisory fetching succeeded. See the [verification record](../../docs/verification.md).
+The [verification record](../../docs/verification.md) describes the initial fixture run and its exact dependency revisions. CI runs the commands above against the current fixture references.
