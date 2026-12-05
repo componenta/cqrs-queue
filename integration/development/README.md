@@ -1,10 +1,10 @@
 # Explicit development consumer
 
-The library manifest keeps production constraints `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. This separate consumer installs the local bridge as a dependency and selects the current audit commits for Queue, CQRS and DI. Each audit commit retains a development version in the consumer graph.
+The library manifest keeps production constraints `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. This separate consumer installs the local bridge as a dependency and selects the current audit commits for CQRS and DI. Each audit commit retains a development version in the consumer graph.
 
 | Dependency | Explicit fixture reference |
 | --- | --- |
-| Queue | `dev-audit/verified-2026-12-01#e940a3c68aa31b890263b238af8758c8be522526 as 1.0.x-dev` |
+| Queue | `^1.0` from published GitHub tags. |
 | Backoff | `^1.1` from published GitHub tags. |
 | CQRS | `dev-audit/verified-2026-12-01#55e1a73bec8d29f201fdf76e66d9f1f634e32c93 as 5.0.x-dev` |
 | DI | `dev-audit/verified-2026-12-02#088d9ef53b854a53c6a6193c8cf579f2f1e33e27 as 6.0.x-dev` |
