@@ -8,8 +8,12 @@ permissions:
   contents: read
 
 jobs:
-  development-integration:
+  stable-integration:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dependencies: [latest, lowest]
     env:
       CQRS_QUEUE_AUTOLOAD: ${{ github.workspace }}/vendor/autoload.php
     steps:
@@ -21,11 +25,61 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer validate --strict
-      - name: Resolve explicitly pinned development dependencies
-        run: composer --working-dir=integration/development update --no-interaction --prefer-dist --no-progress
+      - name: Prepare the stable consumer fixture
+        run: |
+          php -r '
+              $directory = "integration/development";
+              $manifest = json_decode(file_get_contents("$directory/composer.json"), true, flags: JSON_THROW_ON_ERROR);
+              $manifest["name"] = "componenta-integration/cqrs-queue-release";
+              $manifest["description"] = "Consumer check against stable dependencies and the current bridge checkout.";
+              $manifest["require"]["componenta/cqrs-queue"] = "1.0.0";
+              $manifest["require"]["componenta/cqrs"] = "^5.0";
+              $manifest["require"]["componenta/di"] = "^6.0";
+              $checkout = $manifest["repositories"][0];
+              $checkout["options"]["versions"]["componenta/cqrs-queue"] = "1.0.0";
+              $manifest["repositories"] = [$checkout];
+              file_put_contents("$directory/composer.release.json", json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
+          '
+      - name: Resolve stable dependencies
+        working-directory: integration/development
+        env:
+          COMPOSER: composer.release.json
+          PROFILE: ${{ matrix.dependencies }}
+        run: |
+          options=()
+          if [[ "$PROFILE" == lowest ]]; then
+            options+=(--prefer-lowest --prefer-stable)
+          fi
+          composer update --no-interaction --prefer-dist --no-progress "${options[@]}"
+          composer check-platform-reqs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stable-composer-lock-${{ matrix.dependencies }}
+          path: integration/development/composer.release.lock
+          if-no-files-found: error
+      - name: Verify the stable dependency lock
+        shell: bash
+        run: |
+          php -r '
+              $lock = json_decode(file_get_contents("integration/development/composer.release.lock"), true, flags: JSON_THROW_ON_ERROR);
+              if (($lock["minimum-stability"] ?? null) !== "stable" || !empty($lock["stability-flags"]) || !empty($lock["aliases"])) {
+                  throw new RuntimeException("Expected a stable, unaliased dependency lock.");
+              }
+              foreach (array_merge($lock["packages"], $lock["packages-dev"]) as $package) {
+                  if (str_starts_with($package["name"], "componenta/") && $package["name"] !== "componenta/cqrs-queue") {
+                      $dist = $package["dist"] ?? [];
+                      if (($dist["type"] ?? null) !== "zip" || !str_starts_with($dist["url"] ?? "", "https://api.github.com/repos/componenta/")
+                          || preg_match("/^v?[0-9]+(?:[.][0-9]+){1,3}$/D", $package["version"]) !== 1) {
+                          throw new RuntimeException("Expected a stable GitHub ZIP for " . $package["name"]);
+                      }
+                      echo $package["name"], " ", $package["version"], " ", $dist["reference"], PHP_EOL;
+                  }
+              }
+          '
       - run: php vendor/bin/pest --configuration=phpunit.xml --colors=never
       - run: php vendor/bin/phpstan analyse --no-progress
       - run: php vendor/bin/php-cs-fixer fix --dry-run --diff
       - run: php examples/basic.php
       - run: php vendor/bin/phpbench run --report=aggregate
+        if: matrix.dependencies == 'latest'
 
