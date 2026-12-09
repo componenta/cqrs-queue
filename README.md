@@ -6,9 +6,7 @@ An explicit bridge from Componenta CQRS commands to Componenta Queue. The produc
 
 ## Requirements and release status
 
-The production package requires PHP `^8.5.13` on a 64-bit platform, `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. These constraints describe the intended stable compatibility line. At the initial implementation verification, the required CQRS 5 and Queue 1 stable releases were not available. Use the [explicit development consumer](integration/development/README.md) to develop or verify the current code; it pins actual development commits and does not label them as stable releases.
-
-After those stable releases are available, installation is:
+The package requires PHP `^8.5.13` on a 64-bit platform, `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. Install it from Packagist.
 
 ```sh
 composer require componenta/cqrs-queue:^1.0
@@ -153,4 +151,4 @@ This wire format is separate from legacy `cqrs-transport`. It performs no old-wi
 
 ## Development
 
-See [integration/development/README.md](integration/development/README.md) for pinned installation and the exact CI commands. [docs/verification.md](docs/verification.md) records the observed TDD cycles, dependency evidence and bounded CPU benchmarks. Tests exercise real CQRS buses and Queue Worker, including uncertain-publication recovery, retry provenance, context rejection before decoding, query behavior and preservation of handler/settlement errors.
+See [integration/development/README.md](integration/development/README.md) for the stable consumer fixture and CI commands. [docs/verification.md](docs/verification.md) records the observed TDD cycles, dependency evidence and bounded CPU benchmarks. Tests exercise real CQRS buses and Queue Worker, including uncertain-publication recovery, retry provenance, context rejection before decoding, query behavior and preservation of handler/settlement errors.

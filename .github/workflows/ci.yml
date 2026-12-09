@@ -25,25 +25,9 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer validate --strict
-      - name: Prepare the stable consumer fixture
-        run: |
-          php -r '
-              $directory = "integration/development";
-              $manifest = json_decode(file_get_contents("$directory/composer.json"), true, flags: JSON_THROW_ON_ERROR);
-              $manifest["name"] = "componenta-integration/cqrs-queue-release";
-              $manifest["description"] = "Consumer check against stable dependencies and the current bridge checkout.";
-              $manifest["require"]["componenta/cqrs-queue"] = "1.0.0";
-              $manifest["require"]["componenta/cqrs"] = "^5.0";
-              $manifest["require"]["componenta/di"] = "^6.0";
-              $checkout = $manifest["repositories"][0];
-              $checkout["options"]["versions"]["componenta/cqrs-queue"] = "1.0.0";
-              $manifest["repositories"] = [$checkout];
-              file_put_contents("$directory/composer.release.json", json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
-          '
       - name: Resolve stable dependencies
         working-directory: integration/development
         env:
-          COMPOSER: composer.release.json
           PROFILE: ${{ matrix.dependencies }}
         run: |
           options=()
@@ -55,13 +39,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: stable-composer-lock-${{ matrix.dependencies }}
-          path: integration/development/composer.release.lock
+          path: integration/development/composer.lock
           if-no-files-found: error
       - name: Verify the stable dependency lock
         shell: bash
         run: |
           php -r '
-              $lock = json_decode(file_get_contents("integration/development/composer.release.lock"), true, flags: JSON_THROW_ON_ERROR);
+              $lock = json_decode(file_get_contents("integration/development/composer.lock"), true, flags: JSON_THROW_ON_ERROR);
               if (($lock["minimum-stability"] ?? null) !== "stable" || !empty($lock["stability-flags"]) || !empty($lock["aliases"])) {
                   throw new RuntimeException("Expected a stable, unaliased dependency lock.");
               }

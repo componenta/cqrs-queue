@@ -1,15 +1,15 @@
 {
     "name": "componenta-integration/cqrs-queue-development",
-    "description": "Explicit development consumer; the library production manifest retains stable release constraints.",
+    "description": "Consumer check with the current CQRS Queue checkout and published dependencies.",
     "type": "project",
     "license": "MIT",
     "require": {
         "php": "^8.5.13",
-        "componenta/cqrs-queue": "dev-main",
+        "componenta/cqrs-queue": "1.0.0",
         "componenta/queue": "^1.0",
         "componenta/backoff": "^1.1",
-        "componenta/cqrs": "dev-audit/verified-2026-12-01#55e1a73bec8d29f201fdf76e66d9f1f634e32c93 as 5.0.x-dev",
-        "componenta/di": "dev-audit/verified-2026-12-02#088d9ef53b854a53c6a6193c8cf579f2f1e33e27 as 6.0.x-dev",
+        "componenta/cqrs": "^5.0",
+        "componenta/di": "^6.0",
         "componenta/identity": "^1.2"
     },
     "require-dev": {
@@ -19,11 +19,7 @@
         "phpstan/phpstan": "^2.3"
     },
     "repositories": [
-        {"type": "path", "url": "../..", "options": {"symlink": true, "versions": {"componenta/cqrs-queue": "dev-main"}}, "only": ["componenta/cqrs-queue"]},
-        {"type": "git", "url": "https://github.com/componenta/queue.git", "only": ["componenta/queue"]},
-        {"type": "git", "url": "https://github.com/componenta/backoff.git", "only": ["componenta/backoff"]},
-        {"type": "git", "url": "https://github.com/componenta/cqrs.git", "only": ["componenta/cqrs"]},
-        {"type": "git", "url": "https://github.com/componenta/di.git", "only": ["componenta/di"]}
+        {"type": "path", "url": "../..", "options": {"symlink": true, "versions": {"componenta/cqrs-queue": "1.0.0"}}, "only": ["componenta/cqrs-queue"]}
     ],
     "minimum-stability": "stable",
     "prefer-stable": true,
