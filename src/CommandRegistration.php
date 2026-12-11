@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\CQRS\Queue;
 
+use Componenta\CQRS\Queue\Attribute\Async;
 use Componenta\CQRS\Queue\Internal\Names;
 use Componenta\Queue\MessageType;
 use InvalidArgumentException;
@@ -35,5 +36,25 @@ final readonly class CommandRegistration
             throw new InvalidArgumentException('A command registration must name a concrete command class.');
         }
         $this->commandClass = $class->getName();
+    }
+
+    public static function fromAttribute(
+        string $commandClass,
+        CommandCodecInterface $codec,
+        ContextHeaders $context = new ContextHeaders(),
+    ): self {
+        if (!class_exists($commandClass)) {
+            throw new InvalidArgumentException('A command registration must name a known application class.');
+        }
+
+        $class = new ReflectionClass($commandClass);
+        $attributes = $class->getAttributes(Async::class);
+        if (count($attributes) !== 1) {
+            throw new InvalidArgumentException('An attributed command must declare exactly one Async attribute.');
+        }
+
+        $async = $attributes[0]->newInstance();
+
+        return new self($class->getName(), $async->type, $async->destination, $codec, $context, $async->delayMilliseconds);
     }
 }

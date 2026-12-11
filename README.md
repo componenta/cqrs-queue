@@ -100,9 +100,27 @@ Successful enqueue returns the original operation ID with `ExecutionMode::ASYNC`
 
 The queue consumer always applies this typed synchronous override locally. It cannot be supplied through transported context. The same bus can therefore be used on both sides without re-enqueueing the received command. The synchronous pipeline must either throw or return an operation with a non-null `OperationResult`. The standard `HandleCommandHandler` satisfies this even when the business handler returns `null` or `void`. A deferred, uncompleted operation is an error and is not acknowledged.
 
+Import `Componenta\CQRS\Queue\Attribute\Async` and declare the route on the
+class with `#[Async('member.welcome', destination: 'welcome')]`. Use
+`CommandRegistration::fromAttribute()` to bind that declaration to a codec
+during application configuration. The attribute also accepts a schema version
+and a default delay in milliseconds.
+
+`JsonCommandCodec` binds one trusted constructor-backed command class. It
+preserves the JSON types and rejects ambiguous reconstruction, PHP references,
+unsupported property state and lossy serialization. Use a command-specific
+codec for a different object or wire format. Policy provides
+`ActorAwareCommandCodec` to rehydrate the current actor from a UUID and run
+the ordinary authorization middleware on receipt.
+
 ## Context admission and identity
 
 The consumer checks the exact alias/schema, configured destination and delivery source, then the entire bridge context, **before invoking the command decoder**. The versioned bridge header is `cqrs-format: 1`. `ContextHeaders(['tenant' => 'tenant'])` maps only the string-valued CQRS attribute `tenant` to `cqrs-context-tenant`. Missing optional values stay absent. Attribute names starting with `__`, duplicate wire names, non-string values and malformed UTF-8 are rejected. Wire suffixes are lower-case ASCII identifiers starting with a letter.
+
+`ContextHeaders(['tenant' => 'tenant'], jsonAttributes: ['input' => 'input'])`
+selects `cqrs-format: 2` and preserves JSON values for the allowlisted `input`
+attribute. Configure both ends of a destination with the same mapping. Use a
+separate destination or drain the existing one before changing its format.
 
 Unknown `cqrs-*` headers are rejected, including forged runtime fields. Other queue headers are ignored by context mapping. The bridge does not automatically serialize the operation attributes, a result, a receipt, a container, a service object or credentials. Allowlisting a tenant label is not authorization: application middleware must still authenticate the producer and authorize the requested action before effects.
 
@@ -147,7 +165,30 @@ Configure Queue `Worker` with the application retry policy. Durable redelivery i
 
 `queue-app` can wrap `QueueCommandHandler` in a message scope; `queue-console` can drive the worker and durable failure operations. The bridge has no dependency on either. Application source, prepared and warmed compositions should register the same explicit command mappings and trusted middleware.
 
-This wire format is separate from legacy `cqrs-transport`. It performs no old-wire detection or automatic operation restoration. Migrate with separate destinations: drain the old consumer, deploy compatible new registrations and producers, and retire the old queue deliberately. A schema change requires a compatible registered decoder or an explicit migration; an unknown schema is a permanent message failure.
+Deploy Queue consumers and producers on new destinations. Stop publishing to
+the former `cqrs-transport` destinations and keep their original consumers
+running until ready, delayed and in-flight work has settled. Resolve or export
+retained failures before removing those consumers and their storage. A schema
+change requires a compatible registered decoder or an explicit migration. An
+unknown schema is a permanent message failure.
+
+To replace the former CQRS transport in a deployment, apply the following
+changes in order.
+
+1. Choose a stable Queue alias and schema for each command. Register the target
+   destination, bound codec and context. Convert the previous delay in seconds
+   to milliseconds. Use `jsonAttributes` on `ContextHeaders` for admitted
+   arrays, integers, floats, booleans or null. Existing string context keeps
+   format 1. Registrations with JSON fields use format 2, which requires a
+   consumer configured with the same mappings.
+2. Configure `queue:work` and the Queue adapter for the new destination.
+   Carry over the handler's authorization, locking, retry and transaction
+   order. Test identity and scope reset across deliveries before switching
+   traffic.
+3. Switch each producer once. Drain formerly queued, delayed and pending work
+   with its existing worker. Handle failed records through an explicit replay
+   decision. Retire the former worker and its transport dependencies once the
+   destination is settled.
 
 ## Development
 
