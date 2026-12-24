@@ -1,6 +1,6 @@
 # Stable consumer fixture
 
-The fixture installs the current CQRS Queue checkout. Composer resolves CQRS 5, DI 6, Queue 1, Backoff 1 and Identity 1.2 from Packagist.
+The fixture installs the current CQRS Queue checkout. Composer resolves CQRS 5, DI 6, Queue 1, Backoff 1 and Identity 1.3 from Packagist.
 
 ## Install and run
 
@@ -8,7 +8,10 @@ From the repository root, with PHP 8.5.13 or a compatible newer 8.x version on `
 
 ```sh
 composer validate --strict
-composer --working-dir=integration/development update --no-interaction --prefer-dist --no-progress
+php integration/development/prepare.php
+COMPOSER=.composer-development.json composer validate --strict
+COMPOSER=.composer-development.json composer update --no-interaction --prefer-dist --no-progress
+COMPOSER=.composer-development.json composer check-platform-reqs
 php vendor/bin/pest --configuration=phpunit.xml --colors=never
 php vendor/bin/phpstan analyse --no-progress
 php vendor/bin/php-cs-fixer fix --dry-run --diff
@@ -16,7 +19,7 @@ php examples/basic.php
 php vendor/bin/phpbench run --report=aggregate
 ```
 
-The fixture's public Composer `vendor-dir` is `../../vendor`. This is intentional: Pest derives its test root from its vendor installation. Putting the tools in the nested fixture directory and pointing them at external tests can generate invalid PHP namespaces for numeric checkout paths. Installing this consumer graph into the repository's vendor directory gives Pest the normal project root without patching its internals. The lock file remains under the fixture directory. Avoid concurrently installing another graph into the same vendor directory.
+The preparation script writes the fixture to `.composer-development.json` in the repository root and adjusts its path repository. This keeps both the Composer project and the vendor directory beside `tests/`. Pest can discover the tests and generate valid namespaces even when a parent directory starts with a digit. The generated manifest and `.composer-development.lock` are ignored by Git. Run the fixture in a clean checkout because it uses the repository's vendor directory.
 
 These are the CI commands in `.github/workflows/ci.yml`. PHPBench starts child PHP processes; when using a runtime outside `PATH`, append `--php-binary=/absolute/path/to/php` to its command. The benchmark measures four CPU boundaries with a non-persistent validating publisher; it does not measure database throughput or a production SLO.
 
