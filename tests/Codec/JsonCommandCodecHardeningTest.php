@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\CQRS\Queue\JsonCommandCodec;
+use Componenta\CQRS\Queue\ObjectFieldCodecInterface;
 use Componenta\CQRS\Queue\Tests\Fixture\JsonCommandFixture;
 use Componenta\CQRS\Queue\Exception\InvalidCommandPayloadException;
 
@@ -22,6 +23,66 @@ final readonly class JsonNestedArrayCommand
     {
     }
 }
+
+class JsonOwner
+{
+    public function __construct(public int $id)
+    {
+    }
+}
+
+trait JsonOwnerConstructor
+{
+    public function __construct(public PaReNt $owner, int $id)
+    {
+        parent::__construct($id);
+    }
+}
+
+class JsonOwnedCommand extends JsonOwner
+{
+    use JsonOwnerConstructor;
+}
+
+final class JsonInheritedCommand extends JsonOwnedCommand
+{
+}
+
+final class JsonOrphanCommand
+{
+    use JsonOwnerConstructor;
+
+    public int $id;
+}
+
+it('rejects a trait constructor with no parent class as an unsupported command payload', function (): void {
+    $codec = new JsonCommandCodec(JsonOrphanCommand::class);
+    $payload = '{"__componenta_cqrs":1,"data":{"owner":17,"id":42}}';
+
+    expect(fn () => $codec->decode($payload))->toThrow(InvalidCommandPayloadException::class);
+});
+
+it('resolves a relative field type in the class declaring the inherited constructor', function (): void {
+    $owners = new class () implements ObjectFieldCodecInterface {
+        public function encode(object $value): int
+        {
+            return $value->id;
+        }
+
+        public function decode(mixed $value): JsonOwner
+        {
+            return new JsonOwner($value);
+        }
+    };
+    $codec = new JsonCommandCodec(JsonInheritedCommand::class, ['owner' => $owners]);
+
+    $payload = $codec->encode(new JsonInheritedCommand(new JsonOwner(17), 42));
+    $restored = $codec->decode($payload);
+
+    expect($restored)->toBeInstanceOf(JsonInheritedCommand::class)
+        ->and($restored->owner)->toEqual(new JsonOwner(17))
+        ->and($restored->id)->toBe(42);
+});
 
 final readonly class JsonFloatCommand
 {
@@ -209,13 +270,26 @@ it('rejects recursive arrays before unbounded recursion can exhaust the process'
         ->toThrow(InvalidCommandPayloadException::class, 'PHP reference');
 });
 
+it('round-trips 64 nested arrays without counting the command envelope as a field level', function (string $leaf): void {
+    $codec = new JsonCommandCodec(JsonNestedArrayCommand::class);
+    $field = str_repeat('[', 64) . $leaf . str_repeat(']', 64);
+    $payload = '{"__componenta_cqrs":1,"data":{"data":' . $field . '}}';
+
+    $command = $codec->decode($payload);
+
+    expect($codec->encode($command))->toBe($payload)
+        ->and(fn () => $codec->encode(new JsonNestedArrayCommand([$command->data])))
+        ->toThrow(InvalidCommandPayloadException::class, 'maximum JSON nesting depth')
+        ->and(fn () => $codec->decode('{"__componenta_cqrs":1,"data":{"data":[' . $field . ']}}'))
+        ->toThrow(InvalidCommandPayloadException::class, 'maximum JSON nesting depth');
+})->with(['scalar leaf' => '"leaf"', 'empty array' => '']);
+
 it('rejects excessively deep arrays deterministically', function (): void {
     $nested = 'leaf';
 
     for ($i = 0; $i < 70; ++$i) {
         $nested = [$nested];
     }
-
 
     expect(fn () => JsonCommandFixture::encode(new JsonNestedArrayCommand($nested)))
         ->toThrow(InvalidCommandPayloadException::class, 'maximum JSON nesting depth');

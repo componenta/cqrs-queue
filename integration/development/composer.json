@@ -5,27 +5,41 @@
     "license": "MIT",
     "require": {
         "php": "^8.5.13",
-        "componenta/cqrs-queue": "1.0.0",
-        "componenta/queue": "^1.0",
-        "componenta/backoff": "^1.1",
-        "componenta/cqrs": "^5.0",
-        "componenta/di": "^6.0",
-        "componenta/identity": "^1.2"
+        "componenta/cqrs-queue": "^1.1",
+        "componenta/queue": "^1.1",
+        "componenta/backoff": "^1.1.1",
+        "componenta/cqrs": "^5.0.1",
+        "componenta/di": "^6.1",
+        "componenta/identity": "^1.3"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
-        "pestphp/pest": "^4.7",
+        "pestphp/pest": "^4.7 || ^5.5",
         "phpbench/phpbench": "^1.7",
         "phpstan/phpstan": "^2.3"
     },
     "repositories": [
-        {"type": "path", "url": "../..", "options": {"symlink": true, "versions": {"componenta/cqrs-queue": "1.0.0"}}, "only": ["componenta/cqrs-queue"]}
+        {
+            "type": "path",
+            "url": "../..",
+            "options": {
+                "symlink": true,
+                "versions": {
+                    "componenta/cqrs-queue": "1.1.0"
+                }
+            },
+            "only": [
+                "componenta/cqrs-queue"
+            ]
+        }
     ],
     "minimum-stability": "stable",
     "prefer-stable": true,
     "config": {
         "vendor-dir": "../../vendor",
-        "allow-plugins": {"pestphp/pest-plugin": true},
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
         "sort-packages": true
     }
 }

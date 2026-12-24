@@ -6,13 +6,13 @@ An explicit bridge from Componenta CQRS commands to Componenta Queue. The produc
 
 ## Requirements and release status
 
-The package requires PHP `^8.5.13` on a 64-bit platform, `componenta/cqrs:^5.0` and `componenta/queue:^1.0`. Install it from Packagist.
+The package requires 64-bit PHP `^8.5.13`, `componenta/cqrs:^5.0.1`, `componenta/queue:^1.1` and `componenta/reflection:^3.1.2`. Install it from Packagist.
 
 ```sh
-composer require componenta/cqrs-queue:^1.0
+composer require componenta/cqrs-queue:^1.1
 ```
 
-This package directly depends on CQRS and Queue. It has no direct dependency on App, a DI container, an ORM, a serializer, Console or the legacy `cqrs-transport` packages. CQRS has its own transitive dependency graph. Applications can compose this bridge with `queue-app`, `queue-console` and a durable queue adapter without adding reverse dependencies to Queue core.
+Reflection checks constructor types during encoding and decoding. The bridge has no direct dependency on App, a DI container, an ORM, a serializer, Console or the retired transport packages. Applications can combine it with `queue-app`, `queue-console` and a durable queue adapter.
 
 ## Register a command explicitly
 
@@ -100,11 +100,11 @@ Successful enqueue returns the original operation ID with `ExecutionMode::ASYNC`
 
 The queue consumer always applies this typed synchronous override locally. It cannot be supplied through transported context. The same bus can therefore be used on both sides without re-enqueueing the received command. The synchronous pipeline must either throw or return an operation with a non-null `OperationResult`. The standard `HandleCommandHandler` satisfies this even when the business handler returns `null` or `void`. A deferred, uncompleted operation is an error and is not acknowledged.
 
-Import `Componenta\CQRS\Queue\Attribute\Async` and declare the route on the
-class with `#[Async('member.welcome', destination: 'welcome')]`. Use
-`CommandRegistration::fromAttribute()` to bind that declaration to a codec
-during application configuration. The attribute also accepts a schema version
-and a default delay in milliseconds.
+After a normal dispatch through the bridge, `EnqueueMiddleware::isAsync($operation)` checks for the asynchronous mode and an incomplete operation. The producer's `$operation->isCompleted` stays false after worker execution. The worker runs a separate operation and carries the producer ID in `QueueCommandHandler::ATTR_ORIGINAL_OPERATION_ID`.
+
+With `componenta/cqrs-app`, put `#[Async('member.welcome', destination: 'welcome')]` on a command in the application's discovery paths. Import `Componenta\CQRS\Queue\Attribute\Async`. Use the container's `CommandRegistry` for both `EnqueueMiddleware` and `QueueCommandHandler`. The attribute also accepts `schemaVersion`, `delayMilliseconds` and a custom codec service ID such as `codec: WelcomeCodec::class`. CQRS App selects the custom service first, then the actor codec for `ActorAwareInterface`, then JSON for other commands.
+
+For standalone use, pass the codec and any per-command context mapping directly to `CommandRegistration::fromAttribute()`. This low-level API does not resolve services.
 
 `JsonCommandCodec` binds one trusted constructor-backed command class. It
 preserves the JSON types and rejects ambiguous reconstruction, PHP references,
@@ -112,6 +112,8 @@ unsupported property state and lossy serialization. Use a command-specific
 codec for a different object or wire format. Policy provides
 `ActorAwareCommandCodec` to rehydrate the current actor from a UUID and run
 the ordinary authorization middleware on receipt.
+
+Each JSON field supports up to 64 nested arrays. The envelope does not count toward this limit. For object fields, `self` and `parent` refer to the class declaring the constructor, even when a subclass inherits it.
 
 ## Context admission and identity
 

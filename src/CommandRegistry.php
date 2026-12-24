@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\CQRS\Queue;
 
+use Componenta\CQRS\Queue\Internal\CommandTypes;
 use Componenta\Queue\MessageType;
 use InvalidArgumentException;
 
@@ -20,20 +21,15 @@ final readonly class CommandRegistry
     public function __construct(iterable $registrations)
     {
         $classes = [];
-        $types = [];
         foreach ($registrations as $value) {
             $registration = self::registration($value);
             if (isset($classes[$registration->commandClass])) {
                 throw new InvalidArgumentException('A command class must have one unambiguous publication registration.');
             }
-            if (isset($types[$registration->type->name][$registration->type->schemaVersion])) {
-                throw new InvalidArgumentException('A command alias/schema pair is already registered.');
-            }
             $classes[$registration->commandClass] = $registration;
-            $types[$registration->type->name][$registration->type->schemaVersion] = $registration;
         }
         $this->byClass = $classes;
-        $this->byType = $types;
+        $this->byType = CommandTypes::index($classes);
     }
 
     public function forCommand(object $command): ?CommandRegistration

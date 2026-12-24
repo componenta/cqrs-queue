@@ -67,7 +67,7 @@ final readonly class QueueCommandHandler implements MessageHandlerInterface
             self::ATTR_PROCESSING_CONTEXT => $context,
             EnqueueMiddleware::ATTR_EXECUTION_MODE => ExecutionMode::SYNC,
         ]);
-        if ($operation->result === null) {
+        if (!$operation->isCompleted) {
             throw new LogicException('Queued command dispatch returned without a completed CQRS result.');
         }
     }

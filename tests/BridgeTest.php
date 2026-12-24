@@ -59,6 +59,10 @@ it('defers a registered command through the real CQRS bus with original identity
     $record = $publisher->records()[0];
     expect($terminal->operations)->toBe([])
         ->and($operation->result)->toBeNull()
+        ->and($operation->isCompleted)->toBeFalse()
+        ->and(EnqueueMiddleware::isAsync($operation))->toBeTrue()
+        ->and(EnqueueMiddleware::isAsync(Operation::create($command)))->toBeFalse()
+        ->and(EnqueueMiddleware::isAsync($operation->withResult(new OperationResult(null))))->toBeFalse()
         ->and($operation->command)->toBe($command)
         ->and($operation->attributes[EnqueueMiddleware::ATTR_EXECUTION_MODE])->toBe(ExecutionMode::ASYNC)
         ->and($record->message->id)->toBe($operation->id->toString())
@@ -132,6 +136,8 @@ it('keeps unregistered commands and actual CQRS queries synchronous', function (
     };
 
     expect($operation->result?->value)->toBe('handled')
+        ->and($operation->isCompleted)->toBeTrue()
+        ->and(EnqueueMiddleware::isAsync($operation))->toBeFalse()
         ->and($terminal->operations[0]->command)->toBe($command)
         ->and($terminal->operations[0]->attributes)->toBe(['context' => 'unchanged'])
         ->and((new QueryBus(new HandleQuery($locator)))->handle(new stdClass()))->toBe(42)
@@ -146,6 +152,8 @@ it('honors only a typed trusted sync override and validates a per-dispatch delay
     $bus->dispatch(new SendWelcome('later'), [EnqueueMiddleware::ATTR_DELAY_MILLISECONDS => 700]);
 
     expect($sync->result?->value)->toBe('handled')
+        ->and($sync->isCompleted)->toBeTrue()
+        ->and(EnqueueMiddleware::isAsync($sync))->toBeFalse()
         ->and($terminal->operations)->toHaveCount(1)
         ->and($publisher->records())->toHaveCount(1)
         ->and($publisher->records()[0]->delayMilliseconds)->toBe(700);

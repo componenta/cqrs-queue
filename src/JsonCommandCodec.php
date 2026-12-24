@@ -7,6 +7,7 @@ namespace Componenta\CQRS\Queue;
 use Closure;
 use Componenta\CQRS\Queue\Exception\InvalidCommandPayloadException;
 use Componenta\CQRS\Queue\Internal\JsonValues;
+use Componenta\Reflection\ReflectionType as TypeInspector;
 use InvalidArgumentException;
 use JsonException;
 use ReflectionClass;
@@ -138,7 +139,8 @@ final readonly class JsonCommandCodec implements CommandCodecInterface
             );
         }
 
-        if (!JsonValues::equivalent($data, $encodedData)) {
+        // Depth starts at each field, as it does during validation and reconstruction.
+        if (!JsonValues::equivalent($data, $encodedData, depth: -1)) {
             throw new InvalidCommandPayloadException(
                 'JSON encoding changed command state; configure PHP for lossless JSON float serialization or use a custom serializer.',
             );
@@ -487,8 +489,17 @@ final readonly class JsonCommandCodec implements CommandCodecInterface
     {
         $type = $parameter->getType();
 
-        if ($type === null || $this->matchesType($value, $type)) {
-            return;
+        try {
+            if (TypeInspector::match($type, $value, strict: true, scope: $parameter->getDeclaringClass())) {
+                return;
+            }
+        } catch (InvalidArgumentException $error) {
+            throw new InvalidCommandPayloadException(sprintf(
+                'Cannot resolve the type of field "%s" for %s: %s',
+                $parameter->getName(),
+                $commandClass,
+                $error->getMessage(),
+            ), previous: $error);
         }
 
         throw new InvalidCommandPayloadException(sprintf(
@@ -498,51 +509,6 @@ final readonly class JsonCommandCodec implements CommandCodecInterface
             (string) $type,
             get_debug_type($value),
         ));
-    }
-
-    private function matchesType(mixed $value, ReflectionType $type): bool
-    {
-        if ($value === null && $type->allowsNull()) {
-            return true;
-        }
-
-        if ($type instanceof ReflectionUnionType) {
-            foreach ($type->getTypes() as $member) {
-                if ($this->matchesType($value, $member)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        if ($type instanceof ReflectionIntersectionType) {
-            foreach ($type->getTypes() as $member) {
-                if (!$this->matchesType($value, $member)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        assert($type instanceof ReflectionNamedType);
-
-        return match ($type->getName()) {
-            'mixed' => true,
-            'null' => $value === null,
-            'bool' => is_bool($value),
-            'true' => $value === true,
-            'false' => $value === false,
-            'int' => is_int($value),
-            'float' => is_float($value),
-            'string' => is_string($value),
-            'array' => is_array($value),
-            'iterable' => is_iterable($value),
-            'object' => is_object($value),
-            'callable' => false,
-            default => is_object($value) && is_a($value, $type->getName()),
-        };
     }
 
     /**

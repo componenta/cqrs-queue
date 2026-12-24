@@ -25,6 +25,10 @@ final class FailingDerivationOperation implements OperationInterface
         get => $this->inner->result;
     }
 
+    public bool $isCompleted {
+        get => $this->inner->isCompleted;
+    }
+
     public object $command {
         get => $this->inner->command;
     }

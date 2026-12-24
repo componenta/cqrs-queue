@@ -31,14 +31,6 @@ final class JsonValues
 
     public static function assertSupported(mixed $value, string $path, int $depth = 0): void
     {
-        if ($depth > self::MAX_NESTING_DEPTH) {
-            throw new InvalidCommandPayloadException(sprintf(
-                'JSON field "%s" exceeds the maximum JSON nesting depth of %d.',
-                $path,
-                self::MAX_NESTING_DEPTH,
-            ));
-        }
-
         if ($value === null || is_bool($value) || is_int($value) || is_string($value)) {
             return;
         }
@@ -52,6 +44,14 @@ final class JsonValues
         }
 
         if (is_array($value)) {
+            if ($depth >= self::MAX_NESTING_DEPTH) {
+                throw new InvalidCommandPayloadException(sprintf(
+                    'JSON field "%s" exceeds the maximum JSON nesting depth of %d.',
+                    $path,
+                    self::MAX_NESTING_DEPTH,
+                ));
+            }
+
             foreach ($value as $key => $item) {
                 if (\ReflectionReference::fromArrayElement($value, $key) !== null) {
                     throw new InvalidCommandPayloadException(sprintf(

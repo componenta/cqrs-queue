@@ -60,7 +60,7 @@ final readonly class EnqueueMiddleware implements MiddlewareInterface
         if ($registration === null) {
             return $handler->handle($operation);
         }
-        if ($operation->result !== null) {
+        if ($operation->isCompleted) {
             throw new OperationAlreadyCompletedException('An already completed command cannot be published.');
         }
         $publisher = $this->publishers[$registration->destination] ?? throw new InvalidArgumentException('No publisher is configured for the registered command destination.');
@@ -96,5 +96,11 @@ final readonly class EnqueueMiddleware implements MiddlewareInterface
             return OperationOutcome::NotApplied;
         }
         return OperationOutcome::Indeterminate;
+    }
+
+    public static function isAsync(OperationInterface $operation): bool
+    {
+        return !$operation->isCompleted
+            && ($operation->attributes[self::ATTR_EXECUTION_MODE] ?? null) === ExecutionMode::ASYNC;
     }
 }
