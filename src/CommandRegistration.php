@@ -10,6 +10,8 @@ use Componenta\Queue\MessageType;
 use InvalidArgumentException;
 use ReflectionClass;
 
+use function class_exists;
+
 /** Registration is trusted application configuration, never reconstructed from message content. */
 final readonly class CommandRegistration
 {

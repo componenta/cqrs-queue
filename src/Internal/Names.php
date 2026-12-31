@@ -6,6 +6,10 @@ namespace Componenta\CQRS\Queue\Internal;
 
 use InvalidArgumentException;
 
+use function preg_match;
+use function str_starts_with;
+use function trim;
+
 /** @internal Shared configuration validation; no service resolution or I/O. */
 final class Names
 {

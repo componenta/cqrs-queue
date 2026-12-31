@@ -7,6 +7,8 @@ namespace Componenta\CQRS\Queue\Internal;
 use Componenta\CQRS\Queue\Exception\InvalidCommandPayloadException;
 use JsonException;
 
+use function preg_match;
+
 /** @internal Lossless JSON values shared by command payloads and operation context. */
 final class JsonValues
 {

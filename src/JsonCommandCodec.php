@@ -19,6 +19,9 @@ use ReflectionType;
 use ReflectionUnionType;
 use Throwable;
 
+use function class_exists;
+use function implode;
+
 /** JSON command codec for one explicitly registered constructor-backed command class. */
 final readonly class JsonCommandCodec implements CommandCodecInterface
 {

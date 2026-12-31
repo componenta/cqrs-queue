@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\CQRS\Command\CommandBus;
+use Componenta\CQRS\Queue\Attribute\Async;
 use Componenta\CQRS\Queue\CallbackCommandCodec;
 use Componenta\CQRS\Queue\CommandRegistration;
 use Componenta\CQRS\Queue\CommandRegistry;
@@ -67,4 +68,43 @@ it('preserves application encoding failures before attempting publication', func
     expect($caught)->toBe($failure)
         ->and($publisher->records())->toBe([])
         ->and($terminal->operations)->toBe([]);
+});
+
+it('keeps async registration defaults and rejects unusable metadata', function (): void {
+    $async = new Async('mail.welcome');
+    $codec = bridgeRegistration()->codec;
+    $registration = new CommandRegistration(SendWelcome::class, $async->type, 'mail', $codec);
+
+    expect($async->type->schemaVersion)->toBe(1)
+        ->and($async->delayMilliseconds)->toBe(0)
+        ->and($async->codec)->toBeNull()
+        ->and($registration->delayMilliseconds)->toBe(0)
+        ->and(fn () => CommandRegistration::fromAttribute('UnknownWelcomeCommand', $codec))
+        ->toThrow(InvalidArgumentException::class, 'known application class')
+        ->and(fn () => CommandRegistration::fromAttribute(SendWelcome::class, $codec))
+        ->toThrow(InvalidArgumentException::class, 'exactly one Async attribute');
+});
+
+it('rejects invalid async registration parameters', function (array $options, string $reason): void {
+    expect(fn () => new Async('mail.welcome', ...$options))->toThrow(InvalidArgumentException::class, $reason);
+})->with([
+    'negative delay' => [['delayMilliseconds' => -1], 'publication delay'],
+    'whitespace codec' => [['codec' => '  '], 'codec service ID'],
+    'whitespace destination' => [['destination' => '  '], 'Destination labels'],
+    'invalid UTF-8' => [['destination' => "mail\xff"], 'Destination labels'],
+    'control character' => [['destination' => "mail\nbox"], 'Destination labels'],
+]);
+
+it('rejects invalid destinations and reserved attributes in worker configuration', function (): void {
+    $registry = new CommandRegistry([bridgeRegistration()]);
+    $bus = new CommandBus(new CommandProbe());
+
+    expect(fn () => new EnqueueMiddleware($registry, ['  ' => new RecordingPublisher(bridgeWireCodec(), 1)]))
+        ->toThrow(InvalidArgumentException::class, 'Destination labels')
+        ->and(fn () => new QueueCommandHandler($bus, $registry, '  '))
+        ->toThrow(InvalidArgumentException::class, 'Destination labels')
+        ->and(fn () => new QueueCommandHandler($bus, $registry, 'mail', [QueueCommandHandler::ATTR_ORIGINAL_OPERATION_ID => 'ignored']))
+        ->toThrow(InvalidArgumentException::class, 'The bridge owns')
+        ->and(fn () => new QueueCommandHandler($bus, $registry, 'mail', [EnqueueMiddleware::ATTR_EXECUTION_MODE => null]))
+        ->toThrow(InvalidArgumentException::class, 'The bridge owns');
 });

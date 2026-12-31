@@ -164,7 +164,7 @@ it('honors only a typed trusted sync override and validates a per-dispatch delay
     expect($publisher->records())->toHaveCount(1);
 });
 
-it('preserves exact publication recovery data and classifies transport outcomes without redispatch', function (Throwable $cause, OperationOutcome $outcome): void {
+it('preserves exact publication recovery data and classifies transport outcomes without redispatch', function (Throwable $cause, OperationOutcome $outcome, int $delay = 80): void {
     $publisher = new class ($cause) implements PublisherInterface {
         public array $messages = [];
         public function __construct(private Throwable $cause)
@@ -177,7 +177,7 @@ it('preserves exact publication recovery data and classifies transport outcomes 
         }
     };
     $terminal = new CommandProbe();
-    $bus = new CommandBus($terminal, [new EnqueueMiddleware(new CommandRegistry([bridgeRegistration(delay: 80)]), ['mail' => $publisher])]);
+    $bus = new CommandBus($terminal, [new EnqueueMiddleware(new CommandRegistry([bridgeRegistration(delay: $delay)]), ['mail' => $publisher])]);
     $caught = null;
     try {
         $bus->dispatch(new SendWelcome('secret-recipient'));
@@ -187,7 +187,7 @@ it('preserves exact publication recovery data and classifies transport outcomes 
 
     expect($caught)->toBeInstanceOf(PublicationException::class)
         ->and($caught->originalMessage)->toBe($publisher->messages[0][0])
-        ->and($caught->delayMilliseconds)->toBe(80)
+        ->and($caught->delayMilliseconds)->toBe($delay)
         ->and($caught->destination)->toBe('mail')
         ->and($caught->outcome)->toBe($outcome)
         ->and($caught->getPrevious())->toBe($cause)
@@ -195,6 +195,8 @@ it('preserves exact publication recovery data and classifies transport outcomes 
         ->and($publisher->messages)->toHaveCount(1)
         ->and($terminal->operations)->toBe([]);
 })->with([
+    'unsupported publication' => [new \Componenta\Queue\Exception\UnsupportedFeatureException('Unsupported.'), OperationOutcome::NotApplied, 0],
+    'conflicting publication' => [new \Componenta\Queue\Exception\MessageConflictException('Conflict.'), OperationOutcome::NotApplied],
     'proven not applied' => [new TransportException('Not accepted.'), OperationOutcome::NotApplied],
     'local rejection' => [new InvalidArgumentException('This publisher does not accept the requested delay.'), OperationOutcome::NotApplied],
     'unknown confirmation' => [new IndeterminateOperationException('Unknown.'), OperationOutcome::Indeterminate],

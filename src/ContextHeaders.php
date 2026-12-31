@@ -13,6 +13,9 @@ use InvalidArgumentException;
 use JsonException;
 use ReflectionReference;
 
+use function preg_match;
+use function str_starts_with;
+
 /** Explicit wire mapping for transportable operation attributes. */
 final readonly class ContextHeaders
 {

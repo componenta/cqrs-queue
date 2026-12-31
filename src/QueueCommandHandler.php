@@ -15,6 +15,8 @@ use InvalidArgumentException;
 use LogicException;
 use Override;
 
+use function in_array;
+
 /** Admits one known command, then uses the normal CQRS bus in trusted synchronous mode. */
 final readonly class QueueCommandHandler implements MessageHandlerInterface
 {

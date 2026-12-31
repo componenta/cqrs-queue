@@ -9,6 +9,8 @@ use Componenta\CQRS\Queue\Internal\Names;
 use Componenta\Queue\MessageType;
 use InvalidArgumentException;
 
+use function trim;
+
 /** Declares a command's message type, destination, minimum delay and optional codec service. */
 #[Attribute(Attribute::TARGET_CLASS)]
 final readonly class Async
