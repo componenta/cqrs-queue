@@ -64,23 +64,89 @@ final class BridgeBench
                 return $operation->withResult(new OperationResult(null));
             }
         };
-        $this->bus = new CommandBus($terminal, [new EnqueueMiddleware($registry, ['bench' => $publisher])]);
-        $this->consumer = new QueueCommandHandler($this->bus, $registry, 'bench');
         $this->command = new BenchCommand(str_repeat('x', 256));
         $this->unregistered = new stdClass();
         $this->message = new Message('original-id', $type, $this->command->payload, new Headers(['cqrs-format' => '1', 'cqrs-context-tenant' => 'tenant-a']));
         $this->rejected = new Message('original-id', $type, $this->command->payload, new Headers(['cqrs-format' => '1', 'cqrs-context-role' => 'admin']));
         $this->context = new ProcessingContext(new DeliveryMetadata('bench', 0, 1, CountAccuracy::Exact, new DateTimeImmutable('2026-11-27T12:00:00Z')), null);
+
+        $this->verifyDispatch($registry, $publisher, $terminal);
+        // Keep recording and retained messages out of the measured operations.
+        $this->configureBus($registry, $publisher, $terminal);
     }
 
-    public function benchSynchronousUnregisteredCommand(): void
+    private function configureBus(CommandRegistry $registry, PublisherInterface $publisher, OperationHandlerInterface $terminal): void
     {
-        $this->bus->dispatch($this->unregistered);
+        $this->bus = new CommandBus($terminal, [new EnqueueMiddleware($registry, ['bench' => $publisher])]);
+        $this->consumer = new QueueCommandHandler($this->bus, $registry, 'bench');
     }
 
-    public function benchEnqueueAndWireValidation(): void
+    private function verifyDispatch(CommandRegistry $registry, PublisherInterface $publisher, OperationHandlerInterface $terminal): void
     {
-        $this->bus->dispatch($this->command, ['tenant' => 'tenant-a']);
+        $publications = new class ($publisher) implements PublisherInterface {
+            public array $messages = [];
+
+            public function __construct(private PublisherInterface $publisher)
+            {
+            }
+
+            public function publish(Message $message, int $delayMilliseconds = 0): void
+            {
+                $this->publisher->publish($message, $delayMilliseconds);
+                $this->messages[] = [$message, $delayMilliseconds];
+            }
+        };
+        $handled = new class ($terminal) implements OperationHandlerInterface {
+            public array $operations = [];
+
+            public function __construct(private OperationHandlerInterface $terminal)
+            {
+            }
+
+            public function handle(OperationInterface $operation): OperationInterface
+            {
+                return $this->operations[] = $this->terminal->handle($operation);
+            }
+        };
+        $this->configureBus($registry, $publications, $handled);
+
+        $sync = $this->benchSynchronousUnregisteredCommand();
+        if ($sync->command !== $this->unregistered || !$sync->isCompleted || $sync->result === null ||
+            $sync->result->value !== null || $handled->operations !== [$sync] || $publications->messages !== []) {
+            throw new LogicException('Expected exactly one completed synchronous operation with a null result value.');
+        }
+
+        $queued = $this->benchEnqueueAndWireValidation();
+        if ($queued->command !== $this->command || $queued->result !== null || !EnqueueMiddleware::isAsync($queued) ||
+            count($publications->messages) !== 1 || $handled->operations !== [$sync]) {
+            throw new LogicException('Expected a single publication without local handling.');
+        }
+        [$message, $delay] = $publications->messages[0];
+        if ($delay !== 0 || $message->id !== $queued->id->toString() || $message->type != $this->message->type ||
+            $message->body !== str_repeat('x', 256) || $message->headers->values !== $this->message->headers->values) {
+            throw new LogicException('Incorrect published command, context or delay.');
+        }
+
+        $this->benchAdmitDecodeAndSynchronousDispatch();
+        if (count($publications->messages) !== 1 || count($handled->operations) !== 2) {
+            throw new LogicException('Consumption must handle exactly one command without republishing.');
+        }
+        $consumed = $handled->operations[1];
+        if (!$consumed->command instanceof BenchCommand || $consumed->command->payload !== str_repeat('x', 256) ||
+            ($consumed->attributes['tenant'] ?? null) !== 'tenant-a' || !$consumed->isCompleted ||
+            $consumed->result === null || $consumed->result->value !== null) {
+            throw new LogicException('Incorrect decoded command, context or result.');
+        }
+    }
+
+    public function benchSynchronousUnregisteredCommand(): OperationInterface
+    {
+        return $this->bus->dispatch($this->unregistered);
+    }
+
+    public function benchEnqueueAndWireValidation(): OperationInterface
+    {
+        return $this->bus->dispatch($this->command, ['tenant' => 'tenant-a']);
     }
 
     public function benchAdmitDecodeAndSynchronousDispatch(): void
